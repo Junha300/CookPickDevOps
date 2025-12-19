@@ -1,0 +1,103 @@
+Cook+Pick 실행 방법 (How to Run)
+
+<---------- 간단 설명 ---------->
+
+<Cook + Pick> 사용법
+
+- OracleDataBase 및 Visual Studio Code 설치 및 폴더 구조가 같다는 전제하에 웹 앱 실행 가능 *
+1. Github에 올라와 있는 코드들을 해당 파일에 각각 알맞게 입력
+2. [app.py](http://app.py/) 실행
+3. 터미널에 제시되는 http~ 주소 인터넷에 입력
+
+<---------- 자세한 설명 ---------->
+
+1. 빠른 시작(Quick Start)
+- 필수 순서 요약:
+    1. 저장소 클론 → 가상환경 생성/활성화 → 의존성 설치
+    2. Oracle DB 준비 후 반드시 sql/sample_data.sql 실행(스키마 생성 + 샘플 데이터 적재)
+    3. 앱 실행: python [app.py](http://app.py/) → 브라우저 [http://localhost:5000](http://localhost:5000/) 접속
+    4. 테스트 계정으로 로그인: user_id=test / 비밀번호=1234
+1. 요구사항 (Prerequisites)
+- Python 3.10 이상, pip
+- Oracle Database (예: Oracle XE 21c) – PDB/DSN 접근 가능해야 함
+- (권장) Git
+1. 소스 받기 및 의존성 설치
+- Windows PowerShell 기준 예시
+    
+    > git clone <이-프로젝트-레포-URL>
+    cd RECIPECOMMAND
+    python -m venv venv
+    .\venv\Scripts\activate
+    > 
+
+> pip install -r requirements.txt
+> 
+1. 데이터베이스 준비(필수)
+- 기본 접속 정보(코드 기본값)
+    - 사용자: recipe_app / 비밀번호: 1234
+    - DSN: localhost/XEPDB1
+    - 필요 시 `app.py` 상단의 DB_USER/DB_PASSWORD/DB_DSN 값을 환경에 맞게 수정하세요.
+- Oracle XE 예시(SQL*Plus 사용)
+    
+    > sqlplus sys as sysdba
+    SQL> ALTER SESSION SET CONTAINER = XEPDB1;
+    SQL> CREATE USER recipe_app IDENTIFIED BY 1234 QUOTA UNLIMITED ON USERS;
+    SQL> GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE, CREATE PROCEDURE, CREATE TRIGGER TO recipe_app;
+    -- (선택) 구버전 롤: GRANT CONNECT, RESOURCE TO recipe_app;
+    SQL> EXIT;
+    > 
+
+– 스키마/샘플 데이터 로드 (UTF-8, 필수)
+
+> sqlplus recipe_app/1234@localhost/XEPDB1 @sql/sample_data.sql
+> 
+- 중요: 이 스크립트를 실행하지 않으면 테이블/데이터가 없어 화면과 기능이 정상 동작하지 않습니다.
+- sample_data.sql 내용
+    - 안전 드롭: 존재하지 않는 테이블이어도 실패하지 않도록 PL/SQL 블록으로 DROP 처리
+    - 테이블 10개 생성: MEMBERS, NOTIFICATIONS, INGREDIENTS, REFRIGERATOR_ITEMS, RECIPES,
+    RECIPE_INGREDIENTS, RECIPE_STEPS, REVIEWS, MARTS, MART_INTEGRATIONS
+    - IDENTITY 컬럼 사용, FK/체크 제약 포함
+    - 시드 데이터 포함:
+        - 회원 test / 비밀번호 1234(SHA-256), 포인트 100
+        - 기본 재료 다수 및 냉장고 아이템 3건(유통기한 포함)
+        - 레시피 ‘토마토 스크램블’ + 재료/조리 단계, 리뷰 1건, 평균 평점 갱신
+1. 애플리케이션 실행
+- 개발 모드로 바로 실행
+    
+    > .\venv\Scripts\activate   (Windows)
+    python app.py
+    > 
+- 브라우저에서 접속: [http://localhost:5000](http://localhost:5000/)
+    - 첫 화면(OnBoarding) → 로그인/회원가입 진행
+    - 로그인 후 메인/냉장고/레시피 화면 이용
+    - 테스트 계정: user_id=test / 비밀번호=1234 (샘플 스키마를 로드한 경우)
+1. 주요 경로(Quick Tour)
+- /signup, /login, /logout – 회원/인증
+- /main – 홈(임박 재료 알림)
+- /refrigerator – 냉장고(재료 CRUD, 다중선택 추천)
+- /recipes – 레시피 목록/검색
+- /recipe/<id> – 레시피 상세(보유/부족 재료 구분, 요리 완료)
+- /recipes/by_ingredients – 선택 재료 기반 추천(any/all)
+- /recipes/by_ingredients/check – 추천 존재 여부 확인
+- /recipe/<id>/cook_complete – 요리 완료(냉장고 재료 삭제)
+1. 자주 묻는 문제(Troubleshooting)
+- ORA-에러(접속 실패): DB_DSN/계정/포트, Oracle 서비스 상태를 확인하세요.
+- 테이블 없음: sql/sample_data.sql을 해당 계정에서 실행했는지, 오류 없이 완료됐는지 확인하세요.
+- 인코딩 문제: app.py가 NLS_LANG 기본값을 설정합니다(필요 시 OS 환경변수로 수동 지정).
+- 5000 포트 충돌: 다른 포트를 사용하세요(예: set FLASK_RUN_PORT=5050 후 flask run 등).
+- 화면이 비어 있거나 추천/상세가 작동하지 않음: DB에 샘플 데이터가 없는 상태일 수 있습니다. sample_data.sql 재실행 후 확인하세요.
+1. 기타
+- 마트 연동/구매 반영은 Fetch API(JSON)로 서버에 전송됩니다.
+- 리뷰 등록은 HTML 폼 POST로 처리됩니다.
+- 대량 냉장고 추가는 현재 반복 execute이며, 필요하면 executemany로 최적화할 수 있습니다.
+
+<부록>
+
+- /signup, /login, /logout – 회원/인증
+- /main – 홈(임박 재료 알림)
+- /refrigerator – 냉장고(재료 CRUD, 다중선택 추천)
+- /recipes – 레시피 목록/검색
+- /recipe/<id> – 레시피 상세(보유/부족 재료 구분, 요리 완료)
+- /recipes/by_ingredients – 선택 재료 기반 추천(any/all)
+- /recipes/by_ingredients/check – 추천 존재 여부 확인
+- /recipe/<id>/cook_complete – 요리 완료(냉장고 재료 삭제)
